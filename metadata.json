@@ -1,0 +1,6 @@
+{
+  "name": "TidyBoxHub",
+  "description": "100% local-first file utility for SHA-256 and dHash deduplication, JSON smart sorting, PDF merging and UTF-8 extraction, directory cleanup, on-device OCR/semantic search, and AES-256-GCM encrypted vaults.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,211 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidStringArray(arr, maxLen) {
+      return arr is list &&
+        arr.size() <= maxLen &&
+        (arr.size() == 0 || (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= 64));
+    }
+
+    function isValidUserWorkspaceSettings(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'dHashThreshold',
+          'includePerceptual',
+          'unmatchedPolicy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'dHashThreshold',
+          'includePerceptual',
+          'unmatchedPolicy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.dHashThreshold is number &&
+        data.dHashThreshold >= 85 &&
+        data.dHashThreshold <= 99 &&
+        data.includePerceptual is bool &&
+        data.unmatchedPolicy is string &&
+        data.unmatchedPolicy in ['General_Files', 'Keep_In_Root', 'Quarantine_Unsorted'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSmartSortRulePreset(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'name',
+          'priority',
+          'targetCategory',
+          'keywords',
+          'extensions',
+          'pathSegments',
+          'enabled',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'name',
+          'priority',
+          'targetCategory',
+          'keywords',
+          'extensions',
+          'pathSegments',
+          'enabled',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 100 &&
+        data.priority is number &&
+        data.priority >= 1 &&
+        data.priority <= 99 &&
+        data.targetCategory is string &&
+        data.targetCategory.size() >= 1 &&
+        data.targetCategory.size() <= 64 &&
+        data.targetCategory.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isValidStringArray(data.keywords, 25) &&
+        isValidStringArray(data.extensions, 25) &&
+        isValidStringArray(data.pathSegments, 25) &&
+        data.enabled is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOperationAuditEntry(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'module',
+          'description',
+          'affectedCount',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'module',
+          'description',
+          'affectedCount',
+          'createdAt'
+        ]) &&
+        data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.module is string &&
+        data.module in ['DEDUP', 'SORT', 'PDF', 'CLEANUP', 'VAULT', 'DRIVE'] &&
+        data.description is string &&
+        data.description.size() >= 1 &&
+        data.description.size() <= 240 &&
+        data.affectedCount is number &&
+        data.affectedCount >= 0 &&
+        data.affectedCount <= 100000 &&
+        data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserWorkspaceSettings(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserWorkspaceSettings(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'dHashThreshold',
+          'includePerceptual',
+          'unmatchedPolicy',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /sortRules/{ruleId} {
+        allow get: if isValidId(userId) && isValidId(ruleId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(ruleId) &&
+          isValidSmartSortRulePreset(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(ruleId) &&
+          isValidSmartSortRulePreset(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'priority',
+            'targetCategory',
+            'keywords',
+            'extensions',
+            'pathSegments',
+            'enabled',
+            'updatedAt'
+          ]) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isValidId(userId) && isValidId(ruleId) && isOwner(userId);
+      }
+
+      match /operationLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(logId) &&
+          isValidOperationAuditEntry(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+      }
+    }
+  }
+}

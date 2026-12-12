@@ -1,0 +1,15 @@
+[package]
+name = "tidyboxhub_core"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+rayon = "1.8"
+sha2 = "0.10"
+blake3 = "1.5"
+aes-gcm = "0.10"
+argon2 = "0.5"
+jni = "0.21"

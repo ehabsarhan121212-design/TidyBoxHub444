@@ -1,0 +1,171 @@
+{
+  "entities": {
+    "UserWorkspaceSettings": {
+      "title": "UserWorkspaceSettings",
+      "description": "Per-user TidyBoxHub workbench preferences synced across devices without storing raw files or PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the settings owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dHashThreshold": {
+          "type": "number",
+          "description": "Perceptual 64-bit dHash similarity threshold between 85 and 99."
+        },
+        "includePerceptual": {
+          "type": "boolean",
+          "description": "Whether 64-bit dHash image matching is enabled."
+        },
+        "unmatchedPolicy": {
+          "type": "string",
+          "description": "Fallback routing policy for unmatched files.",
+          "enum": ["General_Files", "Keep_In_Root", "Quarantine_Unsorted"],
+          "minLength": 10,
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "dHashThreshold",
+        "includePerceptual",
+        "unmatchedPolicy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SmartSortRulePreset": {
+      "title": "SmartSortRulePreset",
+      "description": "User-defined JSON smart sorting rule synced via Firestore.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the rule owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Human-readable sorting rule name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "priority": {
+          "type": "number",
+          "description": "Ascending numeric evaluation priority (1-99)."
+        },
+        "targetCategory": {
+          "type": "string",
+          "description": "Destination folder name.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "keywords": {
+          "type": "array",
+          "description": "Bounded list of filename/OCR keyword filters (max 25)."
+        },
+        "extensions": {
+          "type": "array",
+          "description": "Bounded list of file extensions (max 25)."
+        },
+        "pathSegments": {
+          "type": "array",
+          "description": "Bounded list of source path segments (max 25)."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether this sorting rule is active."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "priority",
+        "targetCategory",
+        "keywords",
+        "extensions",
+        "pathSegments",
+        "enabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OperationAuditEntry": {
+      "title": "OperationAuditEntry",
+      "description": "Lightweight metadata-only record of a completed local batch operation (zero file bytes or PII).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the operator.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "module": {
+          "type": "string",
+          "description": "TidyBoxHub module that executed the batch.",
+          "enum": ["DEDUP", "SORT", "PDF", "CLEANUP", "VAULT", "DRIVE"],
+          "minLength": 3,
+          "maxLength": 16
+        },
+        "description": {
+          "type": "string",
+          "description": "Summary of the batch action.",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "affectedCount": {
+          "type": "number",
+          "description": "Number of local files affected in the batch."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the audit log."
+        }
+      },
+      "required": ["ownerId", "module", "description", "affectedCount", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspaceSettings" },
+      "description": "Private user workspace configuration document keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/sortRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/SmartSortRulePreset" },
+      "description": "User-owned Smart Sorting rule presets synced across sessions."
+    },
+    "/users/{userId}/operationLogs/{logId}": {
+      "schema": { "$ref": "#/entities/OperationAuditEntry" },
+      "description": "Immutable user-owned batch operation audit entries."
+    }
+  }
+}
